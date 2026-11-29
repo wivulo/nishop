@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     prisma.product.count(),
     prisma.checkoutAttempt.count(),
     prisma.checkoutAttempt.count({ where: { status: "SUCCEEDED" } }),
-    prisma.checkoutAttempt.count({ where: { status: { in: ["FAILED", "DECLINED", "ERROR"] } } }),
+    prisma.checkoutAttempt.count({ where: { status: { in: ["FAILED", "REJECTED", "TIMEOUT", "DECLINED", "ERROR"] } } }),
     prisma.checkoutAttempt.aggregate({ where: { status: "SUCCEEDED" }, _sum: { amount: true } }),
     prisma.checkoutAttempt.findMany({
       orderBy: { createdAt: "desc" },

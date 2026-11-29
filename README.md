@@ -48,7 +48,9 @@ it receives `payment.succeeded`. The checkout also polls the Gateway so a
 delayed webhook does not leave the buyer waiting indefinitely.
 `PENDING_CUSTOMER` means the buyer must approve the request in BayQi Wallet;
 Nishop never collects a PIN or OTP. Only `SUCCEEDED` is treated as a completed
-payment. The Gateway Central/Wallet sandbox flow must be enabled separately.
+payment. `REJECTED` means the buyer declined in the Wallet, `TIMEOUT` means the
+request expired, and `FAILED` means payment processing failed. The Gateway
+Central/Wallet sandbox flow must be enabled separately.
 
 The payment routes allow up to 60 seconds on Vercel and limit each Gateway
 request to 25 seconds. If a payment request still times out, inspect the Vercel

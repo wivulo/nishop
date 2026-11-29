@@ -28,7 +28,7 @@ export async function GET(_request: Request, { params }: { params: { paymentId: 
     try {
       await prisma.checkoutAttempt.updateMany({
         where: { paymentId: payment.paymentId, status: { not: 'SUCCEEDED' } },
-        data: { status: payment.status, errorCode: null },
+        data: { status: payment.status, errorCode: payment.failureCode ?? null },
       });
     } catch {
       console.error("[NishopCheckout] Não foi possível sincronizar o estado da tentativa.");

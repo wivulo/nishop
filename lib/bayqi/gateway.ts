@@ -21,7 +21,7 @@ export class GatewayIntegrationError extends Error {
 }
 
 let cachedToken: { value: string; expiresAt: number } | undefined;
-const paymentStatuses = new Set(["CREATED", "PENDING_CUSTOMER", "PROCESSING", "SUCCEEDED", "FAILED", "UNKNOWN"]);
+const paymentStatuses = new Set(["CREATED", "PENDING_CUSTOMER", "PROCESSING", "SUCCEEDED", "REJECTED", "TIMEOUT", "FAILED", "UNKNOWN"]);
 const gatewayRequestTimeoutMs = 25_000;
 
 function isTimeout(error: unknown): boolean {
@@ -214,6 +214,7 @@ export async function getGatewayPayment(paymentId: string) {
     createdAtUtc: string;
     updatedAtUtc: string;
     confirmedAtUtc: string | null;
+    failureCode: string | null;
   }>(response);
 
   if (!response.ok || payload?.paymentId !== paymentId || !paymentStatuses.has(payload.status)) {

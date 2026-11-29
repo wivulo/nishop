@@ -263,7 +263,7 @@ function OverviewPanel({ overview }: { overview: Overview }) {
     { label: "Compras concluídas", value: overview.totals.purchases.toLocaleString("pt-AO"), note: "Pagamentos confirmados", color: "bg-base-soft text-system-success", icon: "✓" },
     { label: "Tentativas de pagamento", value: overview.totals.attempts.toLocaleString("pt-AO"), note: `${overview.totals.pendingAttempts} pendentes`, color: "bg-base-soft text-main-primary", icon: "↗" },
     { label: "Visualizações de produto", value: overview.totals.views.toLocaleString("pt-AO"), note: "Desde o início do registo", color: "bg-base-soft text-main-primary", icon: "◉" },
-    { label: "Receita confirmada", value: money(overview.totals.revenue), note: `${overview.totals.failedAttempts} tentativas falhadas`, color: "bg-base-soft text-main-primary", icon: "Kz" },
+    { label: "Receita confirmada", value: money(overview.totals.revenue), note: `${overview.totals.failedAttempts} tentativas não concluídas`, color: "bg-base-soft text-main-primary", icon: "Kz" },
   ];
   const peak = Math.max(1, ...overview.dailyViews.map(item => item.views));
   return <>
@@ -287,8 +287,8 @@ function OverviewPanel({ overview }: { overview: Overview }) {
 
 function StatusBadge({ status }: { status: string }) {
   const style = status === "SUCCEEDED" ? "bg-base-soft text-system-success" :
-    ["FAILED", "DECLINED", "ERROR"].includes(status) ? "bg-base-soft text-system-error" : "bg-base-soft text-main-primary";
-  const label: Record<string, string> = { SUCCEEDED: "Concluído", FAILED: "Falhou", DECLINED: "Recusado", ERROR: "Erro", CREATING: "A iniciar", UNKNOWN: "A confirmar", PENDING_CUSTOMER: "À espera do cliente", PROCESSING: "A processar", CREATED: "Criado" };
+    ["FAILED", "REJECTED", "TIMEOUT", "DECLINED", "ERROR"].includes(status) ? "bg-base-soft text-system-error" : "bg-base-soft text-main-primary";
+  const label: Record<string, string> = { SUCCEEDED: "Concluído", REJECTED: "Rejeitado", TIMEOUT: "Tempo expirado", FAILED: "Falhou", DECLINED: "Recusado", ERROR: "Erro", CREATING: "A iniciar", UNKNOWN: "A confirmar", PENDING_CUSTOMER: "À espera do cliente", PROCESSING: "A processar", CREATED: "Criado" };
   return <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${style}`}>{label[status] ?? status}</span>;
 }
 

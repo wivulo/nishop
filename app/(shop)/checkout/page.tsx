@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useDispatch, useSelector } from 'react-redux';
-import { FaArrowLeft, FaCheckCircle, FaCreditCard, FaLock, FaMobileAlt, FaSpinner, FaTimes } from 'react-icons/fa';
+import { FaArrowLeft, FaCheckCircle, FaClock, FaCreditCard, FaLock, FaMobileAlt, FaSpinner, FaTimes, FaTimesCircle } from 'react-icons/fa';
 import { ReduxState } from '@/lib/redux';
 import { clearCart } from '@/lib/redux/Cart/cartSlice';
 import { iCartProduct } from '@/app/models/icart';
@@ -11,16 +11,17 @@ import { iCartProduct } from '@/app/models/icart';
 type IdentifierType = 'BAYQI_TAG' | 'PHONE' | 'IUF' | 'DOCUMENT';
 type Payment = {
   paymentId: string; status: string; merchantReference: string;
-  amount?: number; currency?: string; items: iCartProduct[];
+  amount?: number; currency?: string; failureCode?: string | null; items: iCartProduct[];
 };
 type SavedCheckout = { cartFingerprint: string; fingerprint: string; attemptId: string; payment?: Payment };
 type PaymentApiResponse = {
   message?: string; requestId?: string; paymentId?: string; status?: string;
-  merchantReference?: string; amount?: number; currency?: string;
+  merchantReference?: string; amount?: number; currency?: string; failureCode?: string | null;
 };
 
 const storageKey = 'nishop-bayqi-checkout-attempt';
 const activeStates = ['CREATED', 'PENDING_CUSTOMER', 'PROCESSING', 'UNKNOWN'];
+const unsuccessfulStates = ['REJECTED', 'TIMEOUT', 'FAILED'];
 const identifiers: { type: IdentifierType; label: string; placeholder: string; hint: string }[] = [
   { type: 'BAYQI_TAG', label: 'BayQi Tag', placeholder: '@a-tua-tag', hint: 'O identificador da tua carteira BayQi.' },
   { type: 'PHONE', label: 'Telefone', placeholder: '923456789', hint: 'O número associado à carteira, sem espaços.' },
@@ -33,7 +34,9 @@ const statusText: Record<string, string> = {
   PROCESSING: 'A BayQi está a confirmar o pagamento.',
   UNKNOWN: 'O estado ainda está a ser confirmado. Consulta novamente antes de repetir o pagamento.',
   SUCCEEDED: 'Pagamento confirmado. Obrigado pela tua compra!',
-  FAILED: 'Este pagamento não foi concluído. Podes tentar novamente.',
+  REJECTED: 'Rejeitaste este pedido na BayQi Wallet. Podes iniciar outro pagamento quando quiseres.',
+  TIMEOUT: 'O prazo para confirmar o pagamento terminou. Podes iniciar um novo pedido.',
+  FAILED: 'O pagamento falhou durante o processamento. Podes tentar novamente.',
 };
 
 const formatMoney = (amount: number) => (Number.isFinite(amount) ? amount : 0).toLocaleString('pt-AO', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -68,8 +71,8 @@ export default function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pollCycle, setPollCycle] = useState(0);
   const cartFingerprint = useMemo(() => itemsFingerprint(products), [products]);
-  const displayItems = payment && payment.status !== 'FAILED' ? payment.items : products;
-  const displayTotal = payment && payment.status !== 'FAILED' ? payment.amount ?? total : total;
+  const displayItems = payment && !unsuccessfulStates.includes(payment.status) ? payment.items : products;
+  const displayTotal = payment && !unsuccessfulStates.includes(payment.status) ? payment.amount ?? total : total;
 
   useEffect(() => {
     if (quantity < 0 || restored) return;
@@ -88,7 +91,7 @@ export default function CheckoutPage() {
     if (!payment) return;
     try {
       const saved = JSON.parse(sessionStorage.getItem(storageKey) || 'null') as SavedCheckout | null;
-      if (payment.status === 'FAILED') sessionStorage.removeItem(storageKey);
+      if (unsuccessfulStates.includes(payment.status)) sessionStorage.removeItem(storageKey);
       else if (saved) sessionStorage.setItem(storageKey, JSON.stringify({ ...saved, payment }));
     } catch { /* A consulta do pagamento continua disponível nesta sessão. */ }
     if (payment.status === 'SUCCEEDED') {
@@ -117,7 +120,7 @@ export default function CheckoutPage() {
           if (!response.ok) throw new Error(result.message ?? 'Não foi possível consultar o pagamento.');
           if (typeof result.status !== 'string') throw new Error('A resposta do estado do pagamento é inválida.');
           if (!active) return;
-          setPayment(current => current ? { ...current, status: result.status, amount: result.amount ?? current.amount } : current);
+          setPayment(current => current ? { ...current, status: result.status, amount: result.amount ?? current.amount, failureCode: result.failureCode ?? null } : current);
           setPollMessage('');
         } catch (error) {
           if (active) setPollMessage(error instanceof Error ? error.message : 'Falha ao consultar o estado.');
@@ -192,17 +195,17 @@ export default function CheckoutPage() {
 
     <div className="mt-10 grid items-start gap-7 lg:grid-cols-[minmax(0,1fr)_390px]">
       <div className="space-y-7">
-        {payment && <section className={`shop-fade-in rounded-[1.5rem] border p-6 sm:p-8 ${payment.status === 'SUCCEEDED' ? 'border-[#cbe6c1] bg-[#f4fbf1]' : payment.status === 'FAILED' ? 'border-[#f0c5c5] bg-[#fff6f4]' : 'border-[#f2dccb] bg-[#fff9f3]'}`} aria-live="polite">
+        {payment && <section className={`shop-fade-in rounded-[1.5rem] border p-6 sm:p-8 ${payment.status === 'SUCCEEDED' ? 'border-[#cbe6c1] bg-[#f4fbf1]' : unsuccessfulStates.includes(payment.status) ? 'border-[#f0c5c5] bg-[#fff6f4]' : 'border-[#f2dccb] bg-[#fff9f3]'}`} aria-live="polite">
           <div className="flex items-start gap-4">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white text-main-primary">{payment.status === 'SUCCEEDED' ? <FaCheckCircle aria-hidden="true" /> : <FaSpinner aria-hidden="true" className={activeStates.includes(payment.status) ? 'animate-spin' : ''} />}</span>
-            <div><h2 className="text-xl font-bold text-main-regular">{payment.status === 'SUCCEEDED' ? 'Compra concluída' : payment.status === 'FAILED' ? 'Pagamento não concluído' : 'Aguardamos a confirmação'}</h2>
+            <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white ${unsuccessfulStates.includes(payment.status) ? 'text-system-error' : 'text-main-primary'}`}>{payment.status === 'SUCCEEDED' ? <FaCheckCircle aria-hidden="true" /> : payment.status === 'TIMEOUT' ? <FaClock aria-hidden="true" /> : unsuccessfulStates.includes(payment.status) ? <FaTimesCircle aria-hidden="true" /> : <FaSpinner aria-hidden="true" className="animate-spin" />}</span>
+            <div><h2 className="text-xl font-bold text-main-regular">{payment.status === 'SUCCEEDED' ? 'Compra concluída' : payment.status === 'REJECTED' ? 'Pagamento rejeitado' : payment.status === 'TIMEOUT' ? 'Tempo expirado' : payment.status === 'FAILED' ? 'Pagamento não concluído' : 'Aguardamos a confirmação'}</h2>
               <p className="mt-2 text-sm leading-6 text-main-medium">{statusText[payment.status] ?? 'A confirmar o estado do pagamento.'}</p>
               {payment.status === 'PENDING_CUSTOMER' && <p className="mt-2 text-sm text-main-medium">O PIN e o OTP são introduzidos apenas na BayQi Wallet.</p>}
               <p className="mt-4 text-xs text-main-medium">Referência: {payment.merchantReference}</p>
               <p className="mt-1 text-xs text-main-medium">Pagamento: {payment.paymentId}</p>
               {pollMessage && <p className="mt-3 text-sm text-system-warning">{pollMessage}</p>}
               {activeStates.includes(payment.status) && <button type="button" onClick={() => { setPollMessage(''); setPollCycle(value => value + 1); }} className="mt-4 text-sm font-semibold text-main-primary hover:underline">Consultar estado</button>}
-              {payment.status === 'FAILED' && products.length > 0 && <button type="button" onClick={() => { setPayment(null); setModalOpen(true); }} className="shop-button shop-button-primary mt-5">Tentar novamente</button>}
+              {unsuccessfulStates.includes(payment.status) && products.length > 0 && <button type="button" onClick={() => { setPayment(null); setModalOpen(true); }} className="shop-button shop-button-primary mt-5">Tentar novamente</button>}
             </div>
           </div>
         </section>}
