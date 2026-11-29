@@ -118,9 +118,10 @@ export default function CheckoutPage() {
           const response = await fetch(`/api/bayqi/payments/${encodeURIComponent(payment.paymentId)}`, { cache: 'no-store' });
           const result = await readPaymentResponse(response, 'A consulta do pagamento demorou demasiado. Tenta consultar novamente.');
           if (!response.ok) throw new Error(result.message ?? 'Não foi possível consultar o pagamento.');
-          if (typeof result.status !== 'string') throw new Error('A resposta do estado do pagamento é inválida.');
+          const status = result.status;
+          if (typeof status !== 'string') throw new Error('A resposta do estado do pagamento é inválida.');
           if (!active) return;
-          setPayment(current => current ? { ...current, status: result.status, amount: result.amount ?? current.amount, failureCode: result.failureCode ?? null } : current);
+          setPayment(current => current ? { ...current, status, amount: result.amount ?? current.amount, failureCode: result.failureCode ?? null } : current);
           setPollMessage('');
         } catch (error) {
           if (active) setPollMessage(error instanceof Error ? error.message : 'Falha ao consultar o estado.');
