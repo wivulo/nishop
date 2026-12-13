@@ -29,11 +29,12 @@ function isTimeout(error: unknown): boolean {
 }
 
 function getConfig() {
-  if (process.env.BAYQI_GATEWAY_ENVIRONMENT !== "sandbox") {
+  const environment = process.env.BAYQI_GATEWAY_ENVIRONMENT?.trim();
+  if (environment !== "sandbox" && environment !== "production") {
     throw new GatewayIntegrationError(
-      "O checkout BayQi deste Nishop está limitado ao ambiente sandbox.",
+      "O ambiente do Gateway BayQi deve ser sandbox ou production.",
       503,
-      "sandbox_only",
+      "invalid_gateway_environment",
     );
   }
 
@@ -56,11 +57,9 @@ function getConfig() {
     throw new GatewayIntegrationError("O endereço do Gateway é inválido.", 503, "invalid_gateway_url");
   }
 
-  const localHttp =
-    process.env.NODE_ENV !== "production" &&
-    base.protocol === "http:" &&
-    ["localhost", "127.0.0.1"].includes(base.hostname);
-  if (base.protocol !== "https:" && !localHttp) {
+  const allowInsecureHttp =
+    process.env.BAYQI_GATEWAY_ALLOW_INSECURE_HTTP === "true" && base.protocol === "http:";
+  if (base.protocol !== "https:" && !allowInsecureHttp) {
     throw new GatewayIntegrationError("O Gateway deve usar HTTPS.", 503, "https_required");
   }
 

@@ -17,19 +17,22 @@ The Vercel build runs `prisma migrate deploy` before `next build`, applying
 pending production migrations without running `migrate dev` or resetting the
 database. Keep the Prisma migrations folder in source control.
 
-## BayQi Gateway checkout (sandbox)
+## BayQi Gateway checkout
 
 Checkout creates a QiFacil request through the BayQi Gateway from a Next.js
 server route. The Gateway client secret is read only on the server; never use a
 `NEXT_PUBLIC_` prefix for it. Configure these server-side environment variables
 in the deployment platform:
 
-- `BAYQI_GATEWAY_BASE_URL`: HTTPS base URL of the Gateway sandbox.
-- `BAYQI_GATEWAY_ENVIRONMENT`: set to `sandbox`; the checkout rejects other values.
-- `BAYQI_GATEWAY_CLIENT_ID`: sandbox application client ID.
-- `BAYQI_GATEWAY_CLIENT_SECRET`: sandbox application client secret.
+- `BAYQI_GATEWAY_BASE_URL`: HTTPS base URL of the Gateway instance.
+- `BAYQI_GATEWAY_ENVIRONMENT`: `sandbox` or `production`; it must match the
+  Gateway instance and the environment of the application credentials.
+- `BAYQI_GATEWAY_CLIENT_ID`: application client ID for that environment.
+- `BAYQI_GATEWAY_CLIENT_SECRET`: application client secret for that environment.
+- `BAYQI_GATEWAY_ALLOW_INSECURE_HTTP`: optional; set to `true` only to call a
+  local Gateway over plain HTTP. Any other value requires HTTPS.
 
-The sandbox application must be active, linked to the seller represented by
+The application must be active, linked to the seller represented by
 the product catalogue, and approved for `QIFACIL_REQUEST`, `payments:create`,
 and `payments:read`. Checkout takes the total from the Nishop product database,
 creates an idempotent payment request, and polls the Gateway for its status.
@@ -50,7 +53,7 @@ delayed webhook does not leave the buyer waiting indefinitely.
 Nishop never collects a PIN or OTP. Only `SUCCEEDED` is treated as a completed
 payment. `REJECTED` means the buyer declined in the Wallet, `TIMEOUT` means the
 request expired, and `FAILED` means payment processing failed. The Gateway
-Central/Wallet sandbox flow must be enabled separately.
+Central/Wallet flow must be enabled separately.
 
 The payment routes allow up to 60 seconds on Vercel and limit each Gateway
 request to 25 seconds. If a payment request still times out, inspect the Vercel
@@ -58,7 +61,7 @@ function logs for `[NishopCheckout] Etapa iniciada`: the last stage identifies
 whether the delay was in the product database, attempt storage, Gateway call,
 or payment storage. Retrying the same checkout reuses its attempt reference.
 
-Add the Gateway values only after receiving the sandbox secrets. The sanitized
+Add the Gateway values only after receiving the application secrets. The sanitized
 variable names are listed in `.env.example`.
 
 This example shows how to integrate Next.js with [Redux Toolkit](https://redux-toolkit.js.org).
