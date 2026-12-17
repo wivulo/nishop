@@ -47,7 +47,9 @@ Register `https://<nishop-domain>/api/bayqi/webhook` as the application webhook
 endpoint in the BayQi partner portal. Store the returned `whsec_...` secret as
 `BAYQI_GATEWAY_WEBHOOK_SECRET` in Nishop's server environment. The endpoint
 verifies the Gateway signature and updates the matching checkout attempt when
-it receives `payment.succeeded`. The checkout also polls the Gateway so a
+it receives `payment.succeeded`. Enable failure events on the endpoint to also
+receive `payment.rejected`, `payment.expired` and `payment.failed`; they never
+overwrite an attempt that already succeeded. The checkout also polls the Gateway so a
 delayed webhook does not leave the buyer waiting indefinitely.
 `PENDING_CUSTOMER` means the buyer must approve the request in BayQi Wallet;
 Nishop never collects a PIN or OTP. Only `SUCCEEDED` is treated as a completed
