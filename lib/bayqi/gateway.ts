@@ -175,7 +175,7 @@ export async function createGatewayPayment(input: {
 
   if (!response.ok || !payload?.paymentId || !paymentStatuses.has(payload.status) ||
       payload.merchantReference !== input.merchantReference) {
-    const status = [400, 401, 403, 409, 422].includes(response.status) ? response.status : 502;
+    const status = [400, 401, 403, 409, 422, 429].includes(response.status) ? response.status : 502;
     throw new GatewayIntegrationError(
       payload?.error?.message ?? "O Gateway não conseguiu iniciar a cobrança.",
       status,
