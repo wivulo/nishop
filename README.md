@@ -37,8 +37,9 @@ the product catalogue, and approved for `QIFACIL_REQUEST`, `payments:create`,
 and `payments:read`. Checkout takes the total from the Nishop product database,
 creates an idempotent payment request, and polls the Gateway for its status.
 The dedicated `/checkout` page offers BayQi Wallet and marks Multicaixa Express
-as coming soon. The buyer can identify the Wallet by BayQi Tag, phone, IUF, or
-identity document. Nishop sends the identifier only to the Gateway; the Gateway
+as coming soon. The buyer can identify the Wallet by ID Único BayQi
+(IUF), BayQi Tag, or identity document; the payments API also accepts a phone
+number, which the page does not offer. Nishop sends the identifier only to the Gateway; the Gateway
 resolves the last three through its authenticated internal channel to the
 Central API. Deploy the matching Gateway and Central versions before enabling
 those three options.

@@ -3,12 +3,13 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useDispatch, useSelector } from 'react-redux';
-import { FaArrowLeft, FaCheckCircle, FaClock, FaCreditCard, FaLock, FaMobileAlt, FaSpinner, FaTimes, FaTimesCircle } from 'react-icons/fa';
+import { FaArrowLeft, FaCheckCircle, FaClock, FaCreditCard, FaLock, FaSpinner, FaTimes, FaTimesCircle } from 'react-icons/fa';
+import { HiOutlineShieldCheck } from 'react-icons/hi';
 import { ReduxState } from '@/lib/redux';
 import { clearCart } from '@/lib/redux/Cart/cartSlice';
 import { iCartProduct } from '@/app/models/icart';
 
-type IdentifierType = 'BAYQI_TAG' | 'PHONE' | 'IUF' | 'DOCUMENT';
+type IdentifierType = 'IUF' | 'BAYQI_TAG' | 'DOCUMENT';
 type Payment = {
   paymentId: string; status: string; merchantReference: string;
   amount?: number; currency?: string; failureCode?: string | null; items: iCartProduct[];
@@ -22,11 +23,10 @@ type PaymentApiResponse = {
 const storageKey = 'nishop-bayqi-checkout-attempt';
 const activeStates = ['CREATED', 'PENDING_CUSTOMER', 'PROCESSING', 'UNKNOWN'];
 const unsuccessfulStates = ['REJECTED', 'TIMEOUT', 'FAILED'];
-const identifiers: { type: IdentifierType; label: string; placeholder: string; hint: string }[] = [
-  { type: 'BAYQI_TAG', label: 'BayQi Tag', placeholder: '@a-tua-tag', hint: 'O identificador da tua carteira BayQi.' },
-  { type: 'PHONE', label: 'Telefone', placeholder: '923456789', hint: 'O número associado à carteira, sem espaços.' },
-  { type: 'IUF', label: 'IUF', placeholder: '123456789', hint: 'O teu IUF de 9 dígitos.' },
-  { type: 'DOCUMENT', label: 'Documento', placeholder: 'Número do BI, passaporte ou cartão', hint: 'BI, passaporte ou cartão de residente associado à conta.' },
+const identifiers: { type: IdentifierType; label: string; icon: string; placeholder: string; hint: string }[] = [
+  { type: 'IUF', label: 'ID Único BayQi', icon: '/images/bayqi/icon-id-unico.png', placeholder: 'Introduza o seu ID Único BayQi', hint: 'O ID Único BayQi é um código exclusivo de 9 dígitos associado à sua conta.' },
+  { type: 'BAYQI_TAG', label: 'BayQi Tag', icon: '/images/bayqi/icon-tag.png', placeholder: 'Introduza a sua BayQi Tag', hint: 'A BayQi Tag é o nome que identifica a sua carteira, por exemplo @a-sua-tag.' },
+  { type: 'DOCUMENT', label: 'Documento de Identificação', icon: '/images/bayqi/icon-documento.png', placeholder: 'Introduza o número do documento', hint: 'BI, passaporte ou cartão de residente associado à sua conta.' },
 ];
 const statusText: Record<string, string> = {
   CREATED: 'Pedido criado. Estamos a aguardar o processamento pela BayQi.',
@@ -62,7 +62,7 @@ export default function CheckoutPage() {
   const dispatch = useDispatch();
   const [selectedMethod, setSelectedMethod] = useState<'bayqi'>('bayqi');
   const [modalOpen, setModalOpen] = useState(false);
-  const [identifierType, setIdentifierType] = useState<IdentifierType>('BAYQI_TAG');
+  const [identifierType, setIdentifierType] = useState<IdentifierType>('IUF');
   const [identifier, setIdentifier] = useState('');
   const [payment, setPayment] = useState<Payment | null>(null);
   const [restored, setRestored] = useState(false);
@@ -70,6 +70,7 @@ export default function CheckoutPage() {
   const [pollMessage, setPollMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pollCycle, setPollCycle] = useState(0);
+  const selectedIdentifier = identifiers.find(option => option.type === identifierType) ?? identifiers[0];
   const cartFingerprint = useMemo(() => itemsFingerprint(products), [products]);
   const displayItems = payment && !unsuccessfulStates.includes(payment.status) ? payment.items : products;
   const displayTotal = payment && !unsuccessfulStates.includes(payment.status) ? payment.amount ?? total : total;
@@ -217,7 +218,7 @@ export default function CheckoutPage() {
           <p className="mt-2 text-sm leading-6 text-main-medium">Seleciona o método. A identificação da conta BayQi é feita no passo seguinte.</p>
           <div className="mt-7 grid gap-3 sm:grid-cols-2">
             <button type="button" aria-pressed={selectedMethod === 'bayqi'} onClick={() => setSelectedMethod('bayqi')} className="flex min-h-36 flex-col items-start rounded-2xl border-2 border-main-primary bg-[#fff9f3] p-5 text-left transition-transform hover:-translate-y-1">
-              <FaMobileAlt aria-hidden="true" className="text-2xl text-main-primary" /><strong className="mt-4 text-main-regular">Carteira BayQi</strong><span className="mt-1 text-xs text-main-medium">Confirma o pedido na Wallet.</span>
+              <img src="/images/bayqi/logo-bayqipay.png" alt="BayQiPay" className="h-8 w-auto" /><strong className="mt-4 text-main-regular">Carteira BayQi</strong><span className="mt-1 text-xs text-main-medium">Confirma o pedido na Wallet.</span>
             </button>
             <div aria-disabled="true" className="flex min-h-36 flex-col items-start rounded-2xl border border-[#eee6de] bg-[#f7f5f2] p-5 opacity-70">
               <FaCreditCard aria-hidden="true" className="text-2xl text-main-medium" /><strong className="mt-4 text-main-regular">Multicaixa Express</strong><span className="mt-1 text-xs font-semibold text-main-primary">Em breve</span>
@@ -253,19 +254,25 @@ export default function CheckoutPage() {
     </div>
 
     {modalOpen && <div role="dialog" aria-modal="true" aria-labelledby="payer-modal-title" onClick={() => !isSubmitting && setModalOpen(false)} className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto bg-[#1b1714]/65 p-4 backdrop-blur-sm">
-      <div onClick={(event) => event.stopPropagation()} className="shop-fade-in my-auto w-full max-w-xl rounded-[1.7rem] bg-white p-6 shadow-2xl sm:p-8">
-        <div className="flex items-start justify-between gap-4"><div><span className="shop-eyebrow">Passo 2 de 2</span><h2 id="payer-modal-title" className="mt-2 text-2xl font-bold text-main-regular">Encontra a tua conta BayQi</h2></div><button type="button" disabled={isSubmitting} onClick={() => setModalOpen(false)} aria-label="Fechar" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f7f2ed] text-main-regular"><FaTimes aria-hidden="true" /></button></div>
-        <p className="mt-3 text-sm leading-6 text-main-medium">Escolhe um identificador associado à tua Wallet. Nunca introduzas PIN ou OTP aqui.</p>
+      <div onClick={(event) => event.stopPropagation()} className="shop-fade-in my-auto w-full max-w-3xl rounded-[1.7rem] bg-white p-5 shadow-2xl sm:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <span className="rounded-full bg-[#fdebe0] px-4 py-2 text-xs font-bold uppercase tracking-wide text-[#bd5419]">Passo 2 de 2</span>
+          <button type="button" disabled={isSubmitting} onClick={() => setModalOpen(false)} aria-label="Fechar" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#efefef] text-main-tickblack"><FaTimes aria-hidden="true" /></button>
+        </div>
+        <h2 id="payer-modal-title" className="mt-4 text-2xl font-bold text-main-tickblack sm:text-3xl">Identifique a sua conta BayQi</h2>
+        <p className="mt-2 text-sm leading-6 text-main-medium sm:text-base">Selecione um método de identificação para continuar com o pagamento.</p>
         <form onSubmit={beginPayment} className="mt-6">
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Forma de identificar a conta">
-            {identifiers.map((option) => <button key={option.type} type="button" aria-pressed={identifierType === option.type} onClick={() => { setIdentifierType(option.type); setIdentifier(''); setCheckoutError(''); }} className={`rounded-xl border px-3 py-3 text-sm font-semibold transition-colors ${identifierType === option.type ? 'border-main-primary bg-[#fff0e5] text-main-primary' : 'border-[#e9ddd2] text-main-medium hover:border-main-primary'}`}>{option.label}</button>)}
+          <div className="grid gap-3 sm:grid-cols-3" role="group" aria-label="Método de identificação">
+            {identifiers.map((option) => <button key={option.type} type="button" disabled={isSubmitting} aria-pressed={identifierType === option.type} onClick={() => { setIdentifierType(option.type); setIdentifier(''); setCheckoutError(''); }} className={`flex min-h-[4rem] items-center gap-4 rounded-2xl border-2 px-4 py-3 text-left text-sm font-bold leading-5 transition-colors sm:min-h-[5rem] sm:justify-center sm:gap-3 ${identifierType === option.type ? 'border-main-primary bg-[#fdebe0] text-[#bd5419]' : 'border-[#e2e2e6] text-main-tickblack hover:border-main-primary'}`}>
+              <img src={option.icon} alt="" className="h-8 w-10 shrink-0 object-contain" />{option.label}
+            </button>)}
           </div>
-          <label className="mt-6 flex flex-col gap-2 text-sm font-semibold text-main-regular">{identifiers.find(option => option.type === identifierType)?.label}
-            <input autoFocus required value={identifier} onChange={(event) => setIdentifier(event.target.value)} type={identifierType === 'PHONE' ? 'tel' : 'text'} maxLength={64} placeholder={identifiers.find(option => option.type === identifierType)?.placeholder} className="h-14 rounded-2xl border border-[#e9ddd2] bg-white px-5 font-normal outline-none focus:border-main-primary" />
-          </label>
-          <p className="mt-2 text-xs text-main-medium">{identifiers.find(option => option.type === identifierType)?.hint}</p>
+          <label htmlFor="payer-identifier" className="mt-6 block text-base font-bold text-main-tickblack">{selectedIdentifier.label}</label>
+          <input id="payer-identifier" autoFocus required aria-describedby="payer-identifier-hint" value={identifier} onChange={(event) => setIdentifier(event.target.value)} type="text" inputMode={identifierType === 'IUF' ? 'numeric' : 'text'} autoComplete="off" autoCapitalize="none" spellCheck={false} maxLength={64} placeholder={selectedIdentifier.placeholder} className="mt-2 h-14 w-full rounded-2xl border-2 border-[#e2e2e6] bg-white px-5 text-base outline-none focus:border-main-primary" />
+          <p id="payer-identifier-hint" className="mt-2 text-xs leading-5 text-main-medium sm:text-sm">{selectedIdentifier.hint}</p>
           {checkoutError && <p role="alert" className="mt-4 text-sm text-system-error">{checkoutError}</p>}
-          <button type="submit" disabled={isSubmitting || !identifier.trim()} className="shop-button shop-button-primary mt-7 w-full disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting ? 'A iniciar pagamento…' : `Pagar ${formatMoney(total)} Kz com BayQi`}</button>
+          <button type="submit" disabled={isSubmitting || !identifier.trim()} className="shop-button shop-button-primary mt-7 w-full disabled:cursor-not-allowed disabled:opacity-50">{isSubmitting ? 'A iniciar pagamento…' : 'Continuar para pagamento'}</button>
+          <p className="mt-5 flex items-center justify-center gap-2 text-sm text-main-medium"><HiOutlineShieldCheck aria-hidden="true" className="shrink-0 text-2xl text-[#12925a]" /> Nunca partilhe o seu PIN ou código OTP nesta etapa.</p>
         </form>
       </div>
     </div>}
